@@ -959,12 +959,14 @@ Roles (ARIA's names): `alert`, `alertdialog`, `article`, `banner`, `button`, `ce
   `placeholder`, so `a11y.role: "textbox"` makes the reader find it twice. To name a component
   that has no label of its own (a `Select`, a `RadioGroup`, a `Progress`), give `a11y` the
   `group` role and a `label`.
-- The host gives `Rating` and `Pagination` a Tab stop (none when `disabled`) and keys: ←/↓ and
-  →/↑ move one star or one page, Home and End go to the first and last. A key sends the same
-  `change` a click would, in both synced and controlled modes. The stop reports its own role and
-  value — `slider` (Rating) or `spinbutton` (Pagination) — so their `a11y` only gives the `id`,
-  `label`, `description` and `keyshortcuts`; its `role` and value are ignored. Without a stop
-  (`disabled`) they read the same way.
+- The host gives `Pagination` a Tab stop (none when `disabled`) and keys: ←/↓ and →/↑ move one
+  page, Home and End go to the first and last. A key sends the same `change` a click would, in
+  both synced and controlled modes. The stop reports itself as a `spinbutton` with the page as
+  its value, so its `a11y` only gives the `id`, `label`, `description` and `keyshortcuts`; its
+  `role` and value are ignored. Without a stop (`disabled`) it reads the same way.
+- gpui-kit makes each `Rating` star a toggle button with its own Tab stop (none when
+  `disabled`), named «Rate N out of M» in English; Enter or Space on a star sends the `change` a
+  click on it sends. Name the whole rating with `a11y` (`group` role and a `label`).
 - gpui-kit gives `Slider` and `Tabs` their own Tab stop and keys (none when `disabled`). A
   `Slider`: ←/↓ and →/↑ move one `step`, PageUp and PageDown ten, Home and End go to `min` and
   `max`; it reports itself as a slider, and its `a11y.label` names it. A controlled `Slider` that
@@ -1393,8 +1395,7 @@ state, loading text, a framed text field and a copy button.
   `click`; choosing an item sends `menu` with its `id`. It takes no children.
 - **Label** — `content` with an optional `secondary` text after it (muted) and `masked` (dots
   instead of characters); `highlight` marks **every** occurrence of that substring, ignoring
-  case. It is not drawn when a character of the texts changes its UTF-8 length when lowercased
-  (such as the Kelvin sign `K` or `İ`): gpui-component would crash on it.
+  case.
 - **Empty** — a centered empty state: a dashed frame whose header is `icon` (in a muted box),
   `title` and `description`, with the children in a content slot under it (usually a `Button`).
   It fills the box it is given (`flex-1`, `min-w-0`), so size its parent or give it `class`.

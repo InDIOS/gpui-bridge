@@ -20,9 +20,9 @@ const onChange = <T>(apply: (value: T) => void) => ({ value }: { value: T }) => 
   app.commit();
 };
 
-// The host reports a Rating as a slider with its value, so `a11y` only names it.
+// Each star is its own named toggle button; a `group` names the whole rating.
 const stars = app
-  .rating({ value: state.stars, max: 5, a11y: { label: "Rating" } })
+  .rating({ value: state.stars, max: 5, a11y: { role: "group", label: "Rating" } })
   .on("change", onChange<number>((value) => (state.stars = value)));
 
 const pages = app

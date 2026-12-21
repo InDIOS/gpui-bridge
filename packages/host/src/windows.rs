@@ -25,6 +25,8 @@ struct OpenWindow {
 #[derive(Default)]
 pub struct Windows {
     open: BTreeMap<ClientWindowId, OpenWindow>,
+    /// Windows `sync_windows` is waiting for: closing the last open one meanwhile does not quit.
+    opening: usize,
     theme: ThemeSpec,
 }
 
@@ -36,7 +38,46 @@ impl Windows {
 }
 
 /// Applies a commit to the platform windows: the theme, then opens, updates and closes windows.
-pub fn sync_windows(session: &Entity<Session>, windows: &RefCell<Windows>, cx: &mut App) {
+/// Opening is asynchronous in GPUI; the caller's message loop awaits it here, so no later
+/// commit, request or `notify` reaches a window the client opened before its handle exists.
+pub async fn sync_windows(
+    session: &Entity<Session>,
+    windows: &RefCell<Windows>,
+    cx: &mut AsyncApp,
+) {
+    let (opening, requests) = cx.update(|cx| start_sync(session, windows, cx));
+    for (id, spec, task) in opening {
+        let result = task.await;
+        let mut windows = windows.borrow_mut();
+        windows.opening -= 1;
+        match result {
+            Ok((handle, _)) => {
+                windows.open.insert(
+                    id,
+                    OpenWindow {
+                        handle,
+                        applied: spec,
+                    },
+                );
+            }
+            Err(err) => log::error!("failed to open window {id}: {err:#}"),
+        }
+    }
+    cx.update(|cx| apply_requests(windows, requests, cx));
+}
+
+type Opening = (
+    ClientWindowId,
+    WindowSpec,
+    Task<Result<(AnyWindowHandle, Entity<RootView>)>>,
+);
+
+/// The synchronous part of `sync_windows`: everything but waiting for new windows and the requests.
+fn start_sync(
+    session: &Entity<Session>,
+    windows: &RefCell<Windows>,
+    cx: &mut App,
+) -> (Vec<Opening>, Vec<(ClientWindowId, WindowRequest)>) {
     let (specs, theme) = {
         let tree = &session.read(cx).tree;
         (tree.windows().clone(), tree.theme().clone())
@@ -68,6 +109,7 @@ pub fn sync_windows(session: &Entity<Session>, windows: &RefCell<Windows>, cx: &
     // updating the window, so `{"minimized":true}` works in the same commit that opens it.
     let requests = session.update(cx, |session, _| session.tree.take_window_requests());
 
+    let mut opening = Vec::new();
     for (id, spec) in specs {
         let opened = windows
             .borrow()
@@ -76,15 +118,9 @@ pub fn sync_windows(session: &Entity<Session>, windows: &RefCell<Windows>, cx: &
             .map(|window| (window.handle, window.applied.clone()));
         match opened {
             None if spec.root.is_some() => {
-                if let Some(handle) = open_window(session, id, &spec, cx) {
-                    windows.borrow_mut().open.insert(
-                        id,
-                        OpenWindow {
-                            handle,
-                            applied: spec,
-                        },
-                    );
-                }
+                let task = open_window(session, id, &spec, cx);
+                windows.borrow_mut().opening += 1;
+                opening.push((id, spec, task));
             }
             None => {}
             Some((handle, applied)) if applied != spec => {
@@ -96,7 +132,14 @@ pub fn sync_windows(session: &Entity<Session>, windows: &RefCell<Windows>, cx: &
             Some(_) => {}
         }
     }
+    (opening, requests)
+}
 
+fn apply_requests(
+    windows: &RefCell<Windows>,
+    requests: Vec<(ClientWindowId, WindowRequest)>,
+    cx: &mut App,
+) {
     for (id, request) in requests {
         let name = match request {
             WindowRequest::Minimized(_) => "minimized",
@@ -188,7 +231,7 @@ pub fn window_closed(
             return;
         };
         windows.open.remove(&id);
-        (id, windows.open.is_empty())
+        (id, windows.open.is_empty() && windows.opening == 0)
     };
     let tray = session.update(cx, |session, _| {
         session.tree.close_window(id);
@@ -232,7 +275,7 @@ fn open_window(
     id: ClientWindowId,
     spec: &WindowSpec,
     cx: &mut App,
-) -> Option<AnyWindowHandle> {
+) -> Task<Result<(AnyWindowHandle, Entity<RootView>)>> {
     let options = WindowOptions {
         window_bounds: Some(bounds_of(spec, cx)),
         window_min_size: min_size_of(spec),
@@ -252,15 +295,9 @@ fn open_window(
         ..Default::default()
     };
     let session = session.clone();
-    match gpui_kit::open_window(options, cx, |window, cx| {
+    gpui_kit::open_window(options, cx, move |window, cx| {
         cx.new(|cx| RootView::new(session, id, window, cx))
-    }) {
-        Ok((handle, _)) => Some(handle),
-        Err(err) => {
-            log::error!("failed to open window {id}: {err:#}");
-            None
-        }
-    }
+    })
 }
 
 /// Only touches what changed, so a user resize is not undone by a title update.

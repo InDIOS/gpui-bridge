@@ -1,7 +1,7 @@
-//! A Tab stop and arrow keys for the components gpui-component leaves without them: `Rating`
-//! and `Pagination` (PROTOCOL.md section 16). A key makes the choice a click would, so the
-//! synced and controlled modes work as they do with the pointer. Since 0.10 the crate gives
-//! `Slider` and `Tabs` their own stop and keys, so the host leaves them alone.
+//! A Tab stop and arrow keys for `Pagination`, which gpui-component leaves without them
+//! (PROTOCOL.md section 16). A key makes the choice a click would, so the synced and controlled
+//! modes work as they do with the pointer. The crate gives `Slider` and `Tabs` (since 0.10) and
+//! each `Rating` star (by 1.1) their own stop, so the host leaves them alone.
 
 use gpui_kit::{Keystroke, Role};
 use serde_json::Value;
@@ -14,8 +14,7 @@ use crate::tree::{Node, Tree};
 
 /// Whether `node` gets a Tab stop from the host.
 pub fn takes_stop(node: &Node) -> bool {
-    matches!(node.node_type, NodeType::Rating | NodeType::Pagination)
-        && !prop_bool(node, "disabled")
+    node.node_type == NodeType::Pagination && !prop_bool(node, "disabled")
 }
 
 /// Where a stop stands.
@@ -43,22 +42,15 @@ fn prop_f64(node: &Node, key: &str) -> Option<f64> {
     node.props.get(key).and_then(Value::as_f64)
 }
 
-/// The defaults and clamps of each component's build (`basic::rating`, `basic::pagination`).
+/// The defaults and clamps of `basic::pagination`.
 fn position(node: &Node) -> Option<Position> {
-    let (min, max, value) = match node.node_type {
-        NodeType::Rating => {
-            let max = prop_f64(node, "max").unwrap_or(5.).max(1.).trunc();
-            (0., max, prop_f64(node, "value").unwrap_or(0.))
-        }
-        NodeType::Pagination => {
-            let max = prop_f64(node, "total").unwrap_or(1.).max(1.).trunc();
-            (1., max, prop_f64(node, "page").unwrap_or(1.))
-        }
-        _ => return None,
-    };
+    if node.node_type != NodeType::Pagination {
+        return None;
+    }
+    let max = prop_f64(node, "total").unwrap_or(1.).max(1.).trunc();
     Some(Position {
-        value: value.clamp(min, max),
-        min,
+        value: prop_f64(node, "page").unwrap_or(1.).clamp(1., max),
+        min: 1.,
         max,
         step: 1.,
     })
@@ -75,10 +67,7 @@ pub fn spec(node: &Node, client: Option<A11y>) -> A11y {
         keyshortcuts: client.keyshortcuts,
         ..A11y::default()
     };
-    spec.role = Some(match node.node_type {
-        NodeType::Pagination => Role::SpinButton,
-        _ => Role::Slider,
-    });
+    spec.role = Some(Role::SpinButton);
     if let Some(at) = position(node) {
         spec.value = Some(at.value.to_string());
         spec.min = Some(at.min);
@@ -106,11 +95,7 @@ pub fn key_down(tree: &mut Tree, id: NodeId, keystroke: &Keystroke) -> bool {
     if value == at.value {
         return true;
     }
-    let key = match node.node_type {
-        NodeType::Pagination => "page",
-        _ => "value",
-    };
-    prop_chosen(tree, id, key, Value::from(value as u64));
+    prop_chosen(tree, id, "page", Value::from(value as u64));
     true
 }
 
@@ -149,17 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn positions_follow_each_component() {
-        let stars = node(NodeType::Rating, json!({ "value": 9, "max": 4.5 }));
-        assert_eq!(
-            position(&stars),
-            Some(Position {
-                value: 4.,
-                min: 0.,
-                max: 4.,
-                step: 1.
-            })
-        );
+    fn positions_follow_pagination() {
         let pages = node(NodeType::Pagination, json!({ "total": 4 }));
         assert_eq!(
             position(&pages),
@@ -170,6 +145,6 @@ mod tests {
                 step: 1.
             })
         );
-        assert_eq!(position(&node(NodeType::Slider, json!({}))), None);
+        assert_eq!(position(&node(NodeType::Rating, json!({}))), None);
     }
 }

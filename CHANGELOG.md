@@ -3,6 +3,20 @@
 Versions are lockstep across the host and the three clients; the protocol has its own version
 (`PROTOCOL_VERSION`, currently 1).
 
+## Unreleased
+
+- gpui-kit 1.1.0 (from 0.11.0), which moves from gpui-pre to Zed's official GPUI 0.3.0. Building
+  the host now needs Rust 1.100.1 (was 1.99.1). Release host: 15.9 MB (−2.8 %).
+- Each `Rating` star is now gpui-kit's own toggle button with its own Tab stop, named "Rate N out
+  of M"; Enter or Space on a star sends the `change` its click sends. The host's single stop with
+  arrow keys, Home and End is gone. Name a whole rating with `a11y` (`group` role and a `label`).
+- `Label` with `highlight` is drawn again when the text has a character that changes length when
+  lowercased (such as the Kelvin sign); gpui-kit fixed the crash the host used to avoid.
+- Two sibling `Label`s no longer crash a debug host or lose one of them to the screen reader.
+- Known issue, new in gpui-kit 1.1.0: each `Table` node created and removed keeps ~2.4 KB (also
+  when hidden). The `Tree` leak is unchanged. Apps that create and drop many of them should reuse
+  them.
+
 ## 0.7.0 — 2026-11-27
 
 The host moves to gpui-kit 0.11.0, and Python and React create any node type the host knows;
