@@ -3,7 +3,9 @@
 Versions are lockstep across the host and the three clients; the protocol has its own version
 (`PROTOCOL_VERSION`, currently 1).
 
-## Unreleased
+## 0.8.0 — 2026-12-22
+
+The host moves to gpui-kit 1.1.0 on Zed's official GPUI; `PROTOCOL_VERSION` stays 1.
 
 - gpui-kit 1.1.0 (from 0.11.0), which moves from gpui-pre to Zed's official GPUI 0.3.0. Building
   the host now needs Rust 1.100.1 (was 1.99.1). Release host: 15.9 MB (−2.8 %).
