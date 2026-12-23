@@ -94,15 +94,17 @@ fn main() {
                         Flow::Continue => {}
                         Flow::Action(action) => cx.update(|cx| system::run(action, &windows, cx)),
                         Flow::Identity(app) => cx.update(|cx| system::set_identity(&app, cx)),
-                        Flow::Render => cx.update(|cx| {
-                            render::reload_images(&session, cx);
-                            windows::sync_windows(&session, &windows, cx);
-                            tray::sync(&session, &tray, cx);
-                            // Removing the tray with no window open leaves nothing to use: done.
-                            if session.read(cx).tree.tray_removed_and_idle() {
-                                cx.quit();
-                            }
-                        }),
+                        Flow::Render => {
+                            cx.update(|cx| render::reload_images(&session, cx));
+                            windows::sync_windows(&session, &windows, cx).await;
+                            cx.update(|cx| {
+                                tray::sync(&session, &tray, cx);
+                                // Removing the tray with no window open leaves nothing to use: done.
+                                if session.read(cx).tree.tray_removed_and_idle() {
+                                    cx.quit();
+                                }
+                            });
+                        }
                         Flow::Exit => break,
                     }
                 }

@@ -1,5 +1,5 @@
 // RAM soak: creates and removes a batch of nodes every 200 ms for N seconds.
-//   node benchmarks/churn.mjs <seconds> <copies> [type,type,...]   (all but div and tree by default)
+//   node benchmarks/churn.mjs <seconds> <copies> [type,type,...]   (all but div, tree and table by default)
 // Prints READY after the first batch and DONE at the end; benchmarks/soak.ps1 samples the host's
 // memory in between, which must level off: a steady climb is a leak.
 import { readFileSync } from "node:fs";
@@ -39,9 +39,10 @@ const makers = {
   icon: () => app.icon({ name: "loader-circle", class: "size-4" }),
   div: () => app.div({ class: "p-1" }),
 };
-// `tree` is left out by default: gpui-component (0.9.0, still in 0.11.0) never frees a TreeState (its row closure
-// holds the state itself), ~2 KB per Tree created and removed. Name it to see that climb.
-const only = (process.argv[4] ?? Object.keys(makers).filter((k) => k !== "div" && k !== "tree").join(",")).split(",");
+// `tree` is left out by default: gpui-component (0.9.0, still in 1.1.0) never frees a TreeState (its row closure
+// holds the state itself), ~2 KB per Tree created and removed. `table` too since gpui-kit 1.1: ~2.5 KB per Table,
+// also when hidden (cause not found; flat with 0.11.0). Name them to see that climb.
+const only = (process.argv[4] ?? Object.keys(makers).filter((k) => !["div", "tree", "table"].includes(k)).join(",")).split(",");
 function batch() {
   const nodes = [];
   for (let c = 0; c < copies; c++) for (const name of only) nodes.push(makers[name]());

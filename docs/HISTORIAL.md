@@ -2722,3 +2722,49 @@ Dos versiones menores con cambios incompatibles
   las pida, como M22.
 - **Pruebas:** host 84 + `conformance` + `no_window`, clippy limpio; Node 33, React 30, Python 34,
   Go en verde. `PROTOCOL_VERSION` sigue en 1.
+
+### Fase 67 — gpui-kit 1.1.0 (2026-12-21)
+
+Cuatro versiones (<https://github.com/longbridge/gpui-kit/releases/tag/v0.12.0>, `v0.13.0`,
+`v1.0.0`, `v1.1.0`) en un salto. Hecho en `dev`, sin rama aparte (M24).
+
+- **Subida:** gpui-kit 0.11.0 → 1.1.0; el backend pasa de gpui-pre 0.3.14 al GPUI oficial de Zed
+  (`gpui`/`gpui_platform` 0.3.0), que trae notificaciones del sistema, identidad de la app y
+  AccessKit, así que nada de eso se pierde. GPUI 0.3.0 usa `str::trim_prefix`: Rust fijado pasa de
+  1.99.1 a 1.100.1 (`rust-toolchain.toml` y `RUST_VERSION` en CI). `gpui-fast` no entra.
+- **`open_window` asíncrono** (0.13): `sync_windows` es `async` y el bucle de mensajes de `main.rs`
+  espera las ventanas que abre un commit antes de leer la línea siguiente, así que ningún commit,
+  `update_window`, `remove`, petición ni `notify` llega antes del handle (mismo orden que antes).
+  `minimized`/`visible` se aplican al terminar la apertura; un contador `opening` evita que
+  cerrar la última ventana mientras otra se abre salga de la app.
+- **Kelvin arreglado río arriba:** `highlight_ranges` del crate ya no cae con letras que cambian
+  de largo al pasar a minúsculas; el filtro del host y su prueba salen de `basic.rs`, PROTOCOL al día.
+- **Rating vuelve al crate** (elección del usuario): 1.x hace de cada estrella un botón con
+  nombre («Rate N out of M») y parada propia; con la del host eran seis paradas. `keyboard.rs`
+  queda solo para Pagination. Se pierden flechas/Home/End en Rating; Enter/Espacio en una
+  estrella mandan el `change` de su clic. `components.ts` nombra el Rating con `group`.
+- **`Label` con id propio:** GPUI 0.3 numera los nodos del lector por id de elemento y el `Label`
+  del crate usa el sitio de llamada, así que dos `Label` hermanos tumbaban el host debug
+  («Duplicate a11y node id») y en release uno se perdía para el lector. `basic::label` le da
+  `("node", id)`.
+- **Revisado y sin cambios:** scroll al foco (solo tras teclas que mueven el foco, no choca con lo
+  que pone el host), `semantic_owner` de InputBase, deshacer/pegar en Input, `children` de
+  Sidebar, `accessibility_id` de los componentes (el host no lo pasa), Select, Enter en Dialog,
+  Notification `closable`, notificaciones encima de diálogos, `open_dialog`→`DialogId`,
+  `Sheet::title` `'static`. Sigue la guarda `max > min` del Slider.
+- **Ventana real** (host debug, UIA + PostMessage + PrintWindow, sin tocar el mouse): `components`,
+  `forms`, `data`, `menus`, `chat`, `dock`, `slots`, `list`, `frameless`, `overlays`, `tray` sin
+  pánicos ni errores; ventanas con `visible:false`/`minimized:true`/`remove` en el commit que las
+  abre se portan como antes; Kelvin resaltado en su sitio.
+- **Tamaño:** host release 15.933.440 B (0.11.0: 16.396.288 B, −2,8 %).
+- **Problemas conocidos:** Tree sigue perdiendo su `TreeState`; **nuevo, Table pierde** ~2,4 KB
+  por tabla creada y quitada (también oculta; 0.11.0 plano). El `table.rs` del host no cambió, es
+  del `TableState` 1.x; aislarlo pide parchear el crate. `churn.mjs` deja fuera `tree` y `table`
+  por defecto (sin ellos, plano en ~94 MB).
+- **Pendiente del usuario:** Narrator en Rating, la notificación del sistema en el centro de
+  actividades y el icono de la bandeja.
+- **Fuera:** las APIs nuevas de 0.12–1.1 (selección múltiple, reordenar TabBar, dock inferior,
+  `LiveRegion`, corrector, `DataTable` con orden múltiple, RTL…) quedan para cuando una app las
+  pida, como M22.
+- **Pruebas:** fmt, clippy `-D warnings`, host 83 + `conformance` + `no_window`; Node 33, React 30,
+  Python 34, Go en verde. `PROTOCOL_VERSION` sigue en 1.

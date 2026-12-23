@@ -4,5 +4,5 @@
 # Edition 2024 needs Rust 1.85+; `components` keeps rustfmt and clippy available for
 # `cargo fmt --check` / `cargo clippy`, which CI runs.
 [toolchain]
-channel = "1.99.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]

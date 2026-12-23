@@ -268,35 +268,20 @@ pub fn stepper(id: NodeId, node: &Node, session: &Entity<Session>) -> Stepper {
 
 /// Props: `content`, `secondary`, `masked`, `highlight`. With `highlight`, every occurrence of
 /// the substring is highlighted, case-insensitively.
-pub fn label(node: &Node) -> Label {
+pub fn label(id: NodeId, node: &Node) -> Label {
+    // Its own id: the crate's default is the call site, shared by every host label, and GPUI
+    // 0.3 keys accessibility nodes by element id (sibling labels collided; debug panicked).
     let label = Label::new(prop_str(node, "content").unwrap_or("").to_owned())
+        .id(("node", id))
         .masked(prop_bool(node, "masked"));
     let label = match prop_str(node, "secondary") {
         Some(secondary) => label.secondary(secondary.to_owned()),
         None => label,
     };
-    match highlight(node) {
+    match prop_str(node, "highlight") {
         Some(highlight) => label.highlights(highlight.to_owned()),
         None => label,
     }
-}
-
-/// `highlight`, unless a character of the label or of `highlight` changes its UTF-8 length when
-/// lowercased (the Kelvin sign `K` becomes `k`, three bytes to one).
-/// shortcut: gpui-component 0.11.0 still mixes offsets of the lowercased and the original text and
-/// panics then, so the highlight is dropped; remove this when upstream fixes `highlight_ranges`.
-fn highlight(node: &Node) -> Option<&str> {
-    let keeps_len = |key| {
-        prop_str(node, key).is_none_or(|text| {
-            text.chars()
-                .all(|c| c.to_lowercase().map(char::len_utf8).sum::<usize>() == c.len_utf8())
-        })
-    };
-    prop_str(node, "highlight").filter(|_| {
-        ["content", "secondary", "highlight"]
-            .into_iter()
-            .all(keeps_len)
-    })
 }
 
 /// Props: `icon`, `title`, `description`; `content` is the children (an action, usually), which
@@ -345,7 +330,7 @@ pub fn shimmer(id: NodeId, node: &Node) -> ShimmerText {
 #[cfg(test)]
 mod tests {
     // Not `super::*`: gpui's own `test` attribute would shadow the standard one.
-    use super::{highlight, shimmer};
+    use super::shimmer;
     use crate::schema::NodeType;
     use crate::tree::Node;
     use serde_json::{Value, json};
@@ -358,18 +343,6 @@ mod tests {
             children: vec![],
             parent: None,
         }
-    }
-
-    #[test]
-    fn a_highlight_that_would_panic_the_crate_is_dropped() {
-        let label = |props| highlight(&node(NodeType::Label, props)).is_some();
-        assert!(label(json!({"content": "Ünïcode Σ", "highlight": "σ"})));
-        assert!(!label(json!({"content": "\u{212A}a", "highlight": "a"})));
-        // The total length is kept (İ grows, Å shrinks), but the offsets still drift.
-        assert!(!label(
-            json!({"content": "x", "secondary": "İ\u{212B}", "highlight": "x"})
-        ));
-        assert!(!label(json!({"content": "x", "highlight": "\u{2126}"})));
     }
 
     #[test]

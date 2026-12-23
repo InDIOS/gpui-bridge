@@ -11,7 +11,7 @@ env:
   CARGO_TERM_COLOR: always
   # Keep CI on the same Rust the repository is developed and verified with
   # (rust-toolchain.toml, docs/GPUI_BRIDGE_PLAN.md §3.1). Bump both together.
-  RUST_VERSION: "1.99.1"
+  RUST_VERSION: "1.100.1"
 
 # A new push to the same branch cancels the previous run: only the newest commit matters.
 concurrency:

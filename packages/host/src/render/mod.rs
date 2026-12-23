@@ -365,21 +365,17 @@ impl RootView {
             .of(tree, NodeType::VirtualList)
             .map(|(id, _)| id)
             .collect();
-        let focusable: HashSet<NodeId> = [
-            NodeType::Div,
-            NodeType::Rating,
-            NodeType::Pagination,
-            NodeType::AccordionItem,
-        ]
-        .into_iter()
-        .flat_map(|node_type| members.of(tree, node_type))
-        .filter(|(_, node)| {
-            (node.node_type == NodeType::Div && node.events.contains("keyDown"))
-                || keyboard::takes_stop(node)
-                || node.node_type == NodeType::AccordionItem
-        })
-        .map(|(id, _)| id)
-        .collect();
+        let focusable: HashSet<NodeId> =
+            [NodeType::Div, NodeType::Pagination, NodeType::AccordionItem]
+                .into_iter()
+                .flat_map(|node_type| members.of(tree, node_type))
+                .filter(|(_, node)| {
+                    (node.node_type == NodeType::Div && node.events.contains("keyDown"))
+                        || keyboard::takes_stop(node)
+                        || node.node_type == NodeType::AccordionItem
+                })
+                .map(|(id, _)| id)
+                .collect();
         self.applied_commit = tree.commits();
         self.focusables.retain(|id, _| focusable.contains(id));
         for id in focusable {
@@ -1192,7 +1188,7 @@ impl RenderCx<'_> {
             NodeType::Chart => self.chart_node(id, node, &classes, accessibility.as_ref()),
             NodeType::Canvas => self.canvas_node(id, node, &classes, accessibility.as_ref()),
             NodeType::Command => self.command_node(id, node, &classes),
-            NodeType::Label => self.component(id, basic::label(node), &classes),
+            NodeType::Label => self.component(id, basic::label(id, node), &classes),
             NodeType::Empty => self.empty_node(id, node, &classes),
             NodeType::Shimmer => self.component(id, basic::shimmer(id, node), &classes),
             NodeType::DropdownButton => {
@@ -1257,7 +1253,7 @@ impl RenderCx<'_> {
         // button) and an InputGroup (a named group), so a wrapper would repeat them.
         let accessibility = match node.node_type {
             NodeType::Slider | NodeType::Clipboard | NodeType::InputGroup => None,
-            NodeType::Rating | NodeType::Pagination => Some(keyboard::spec(node, accessibility)),
+            NodeType::Pagination => Some(keyboard::spec(node, accessibility)),
             _ => accessibility,
         };
         match accessibility {
@@ -1321,10 +1317,7 @@ impl RenderCx<'_> {
         handle: &FocusHandle,
         client: Option<a11y::A11y>,
     ) -> AnyElement {
-        let element = match node.node_type {
-            NodeType::Rating => self.component(id, basic::rating(id, node, self.session), &[]),
-            _ => self.component(id, basic::pagination(id, node, self.session), &[]),
-        };
+        let element = self.component(id, basic::pagination(id, node, self.session), &[]);
         let spec = keyboard::spec(node, client);
         let wrapper = if self.in_control {
             div().occlude()
